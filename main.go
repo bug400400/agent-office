@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html
+//go:embed web
 var webEmbed embed.FS
 
 var webFS fs.FS
