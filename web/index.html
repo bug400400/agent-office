@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Office · 老板办公室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#eef2f7;color:#1f2937}
+.app{max-width:1440px;margin:0 auto;background:#f8fafc;min-height:100vh;box-shadow:0 0 40px rgba(15,23,42,.12)}
+header{height:54px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:20}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#2563eb);display:grid;place-items:center;color:#fff;font-weight:900}
+header b{font-size:16px}.proj{font-size:12px;color:#6b7280;background:#f3f4f6;border-radius:99px;padding:5px 11px}
+.demo-badge{background:#fef3c7;color:#92400e;font-weight:800}
+.headright{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}.dot.off{background:#f59e0b}
+.main{display:grid;grid-template-columns:60px 1.75fr 1fr;min-height:560px}
+nav{background:#111827;color:#cbd5e1;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:8px}
+nav div{width:44px;padding:9px 0;text-align:center;border-radius:11px;font-size:11px;cursor:pointer}
+nav div:hover{background:#1f2937}nav div.on{background:#2563eb;color:#fff}nav span{display:block;font-size:17px;margin-bottom:2px}
+.stage{position:relative;background:linear-gradient(180deg,#dbeafe 0 15%,#fff7ed 15%);overflow:hidden;padding:14px}
+.stage:before{content:"";position:absolute;inset:15% 0 0;background:repeating-linear-gradient(90deg,rgba(180,83,9,.07) 0 2px,transparent 2px 46px),repeating-linear-gradient(0deg,rgba(180,83,9,.07) 0 2px,transparent 2px 46px);pointer-events:none}
+.sun{position:absolute;top:16px;right:34px;width:42px;height:42px;border-radius:50%;background:#fde68a;box-shadow:0 0 0 10px rgba(253,230,138,.35)}
+.window{position:absolute;top:12px;left:40%;width:150px;height:56px;background:rgba(255,255,255,.65);border:5px solid #fff;border-radius:10px}
+.window:before,.window:after{content:"";position:absolute;background:#fff}.window:before{left:50%;top:0;width:5px;height:100%}.window:after{top:50%;left:0;height:5px;width:100%}
+.zone{position:relative;border:2px dashed rgba(146,64,14,.22);border-radius:16px;background:rgba(255,255,255,.36);padding:10px}
+.zlabel{font-size:10px;font-weight:900;letter-spacing:.12em;color:#92400e;margin-bottom:6px}
+.topzones{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;margin-bottom:12px;position:relative}
+.board{background:#fff;border:4px solid #cbd5e1;border-radius:8px;height:66px;padding:8px}
+.board i{display:block;height:5px;border-radius:3px;background:#93c5fd;margin:6px 0}.board i:nth-child(2){width:68%;background:#c4b5fd}.board i:nth-child(3){width:45%;background:#86efac}
+.desks{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.desk{position:relative;background:rgba(255,255,255,.82);border:1px solid rgba(146,64,14,.15);border-radius:16px;padding:12px 8px 11px;text-align:center;cursor:pointer;transition:.2s}
+.desk:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.desk.sel{outline:3px solid #60a5fa}
+.bubble{display:inline-block;max-width:94%;background:#fff;border-radius:11px;padding:5px 9px;font-size:11px;color:#374151;box-shadow:0 3px 10px rgba(0,0,0,.1);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q{position:relative;width:58px;margin:0 auto}
+.q .head{width:52px;height:47px;margin:0 auto;background:#ffd9b3;border-radius:46% 46% 48% 48%;position:relative;z-index:2}
+.q .hair{position:absolute;top:-3px;left:3px;right:3px;height:20px;border-radius:50% 50% 38% 38%}
+.q .eye{position:absolute;top:26px;width:5px;height:7px;background:#1f2937;border-radius:50%}.eye.l{left:15px}.eye.r{right:15px}
+.q .mouth{position:absolute;top:36px;left:50%;transform:translateX(-50%);width:10px;height:5px;border-bottom:3px solid #b45309;border-radius:50%}
+.q .cheek{position:absolute;top:33px;width:9px;height:6px;background:#fda4af;border-radius:50%;opacity:.85}.cheek.l{left:5px}.cheek.r{right:5px}
+.q .glasses{position:absolute;top:20px;left:7px;right:7px;height:17px;border:3px solid #111827;border-radius:8px}
+.q .body{width:44px;height:32px;margin:-3px auto 0;border-radius:15px 15px 7px 7px;position:relative}
+.q .arm{position:absolute;top:7px;width:22px;height:9px;border-radius:99px}
+.q .arm.l{left:-14px;transform:rotate(25deg)}.q .arm.r{right:-14px;transform:rotate(-25deg)}
+.working .arm{animation:type .32s infinite alternate ease-in-out}.working .arm.r{animation-delay:.16s}
+.working .q{animation:bob .55s infinite alternate ease-in-out}
+.blocked .q{animation:shake .4s infinite}
+.done .q{animation:jump .5s 3 ease-in-out}
+@keyframes type{from{margin-top:0}to{margin-top:5px}}@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@keyframes jump{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.screen{width:72px;height:46px;background:#111827;border-radius:7px;margin:5px auto 0;padding:7px;text-align:left;position:relative;z-index:3}
+.screen i{display:block;height:4px;border-radius:2px;background:#38bdf8;margin:4px 0}.screen i:nth-child(2){width:72%;background:#a78bfa}.screen i:nth-child(3){width:48%;background:#34d399}
+.screen.off i{background:#475569}.screen.err i:first-child{background:#f87171}
+.table{height:9px;background:#b45309;border-radius:5px;margin:3px 18px 0}
+.coffee{font-size:20px;margin-top:2px}
+.name{font-weight:900;font-size:13px;margin-top:7px}.role{font-size:11px;color:#6b7280}
+.pill{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800}
+.green{background:#dcfce7;color:#166534}.amber{background:#fef3c7;color:#92400e}.red{background:#fee2e2;color:#991b1b}.blue{background:#dbeafe;color:#1d4ed8}.grey{background:#e5e7eb;color:#4b5563}
+.bar{height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:8px 14px 0}.bar i{display:block;height:100%;border-radius:99px;background:#22c55e;transition:width .5s}
+.lounge{position:relative;margin-top:12px;display:flex;align-items:center;gap:16px}
+.sofa{width:150px;height:42px;background:#f59e0b;border-radius:16px 16px 8px 8px;position:relative;box-shadow:inset 0 -10px 0 rgba(0,0,0,.08)}
+.sofa:before{content:"";position:absolute;left:12px;right:12px;top:-16px;height:28px;background:#fbbf24;border-radius:14px}
+.plant{width:34px;height:48px;position:relative;flex:none}.plant:before{content:"";position:absolute;bottom:0;left:5px;width:24px;height:22px;background:#b45309;border-radius:3px 3px 8px 8px}
+.plant:after{content:"";position:absolute;bottom:18px;left:3px;width:28px;height:30px;background:radial-gradient(circle at 50% 100%,#22c55e 0 35%,transparent 36%),radial-gradient(circle at 15% 70%,#16a34a 0 30%,transparent 31%),radial-gradient(circle at 85% 70%,#4ade80 0 30%,transparent 31%)}
+.side{background:#fff;border-left:1px solid #e5e7eb;padding:15px;min-width:0}
+.side h3{margin:0 0 11px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:1px solid #e5e7eb;background:#f9fafb;border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer}
+.chip.on{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:800}
+label.f{display:block;font-size:12px;color:#6b7280;margin:9px 0 4px}
+textarea,input,select{width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:9px 11px;font-size:13px;font-family:inherit;background:#f9fafb;color:#1f2937}
+textarea{resize:vertical;min-height:64px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.btn{width:100%;border:0;border-radius:11px;padding:11px;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-weight:900;cursor:pointer;font-size:14px;margin-top:12px}
+.btn:hover{opacity:.92}.btn:disabled{opacity:.5;cursor:wait}
+.term{background:#0f172a;color:#a5f3fc;border-radius:12px;padding:11px;font:11px/1.65 ui-monospace,Menlo,monospace;height:190px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.term .error{color:#fca5a5}.term .result{color:#86efac}.term .demo{color:#fde68a}
+.bottom{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #e5e7eb;background:#fff}
+.col{padding:11px 13px;border-right:1px solid #f3f4f6;font-size:12px;min-height:90px}.col:last-child{border-right:0}
+.col>b{display:block;margin-bottom:7px;font-size:12px}
+.task{background:#f8fafc;border:1px solid #e5e7eb;border-left:3px solid #94a3b8;border-radius:8px;padding:7px 9px;margin-bottom:7px}
+.task .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .m{color:#6b7280;margin-top:2px}
+.task .ops{margin-top:6px;display:flex;gap:6px}
+.task .ops button{border:1px solid #e5e7eb;background:#fff;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;font-weight:700}
+.task .ops button.ok{background:#16a34a;color:#fff;border-color:#16a34a}
+.task .ops button.no{background:#fff1f2;color:#be123c;border-color:#fecdd3}
+.empty{color:#9ca3af;font-size:12px}
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;place-items:center;z-index:50;padding:16px}
+.modal-mask.open{display:grid}
+.modal{background:#fff;border-radius:16px;width:min(560px,100%);max-height:88vh;overflow:auto;padding:20px}
+.modal h3{margin:0 0 6px}.modal .sub{font-size:12px;color:#6b7280;margin-bottom:8px}
+.modal .ops{display:flex;gap:9px;margin-top:16px}
+.modal .ops button{flex:1;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;border:1px solid #e5e7eb;background:#f9fafb}
+.modal .ops button.primary{background:#2563eb;color:#fff;border-color:#2563eb}
+.emp-row{display:flex;align-items:center;gap:10px;border:1px solid #e5e7eb;border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px}
+.emp-row .ops{margin-left:auto;display:flex;gap:6px}
+.emp-row button{border:1px solid #e5e7eb;background:#fff;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;flex:none}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}.check input{width:auto}
+@media(max-width:900px){.main{grid-template-columns:50px 1fr}.side{grid-column:1/3;border-left:0;border-top:1px solid #e5e7eb}.bottom{grid-template-columns:1fr 1fr}.window{display:none}.topzones{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">A</div><b>Agent Office</b>
+  <span class="proj" id="demoBadge" style="display:none"></span>
+  <div class="headright">
+    <span id="connState"></span>
+    <span class="proj" id="addr"></span>
+  </div>
+</header>
+<div class="main">
+<nav>
+  <div class="on" data-nav="office"><span>⌂</span>办公室</div>
+  <div data-nav="employees"><span>◉</span>员工</div>
+  <div data-nav="tasks"><span>▦</span>任务</div>
+  <div data-nav="settings"><span>⚙</span>设置</div>
+</nav>
+<section class="stage">
+  <div class="sun"></div><div class="window"></div>
+  <div class="topzones">
+    <div class="zone"><div class="zlabel">BOSS OFFICE · 老板办公室</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="q"><div class="head"><div class="hair" style="background:#111827"></div><div class="eye l"></div><div class="eye r"></div><div class="cheek l"></div><div class="cheek r"></div><div class="mouth"></div></div><div class="body" style="background:#7c3aed"></div></div>
+        <div><b>老板（你）</b><div class="role">派活 · 审批 · 验收</div><span class="pill blue" id="bossStat">待验收 0</span></div>
+      </div>
+    </div>
+    <div class="zone"><div class="zlabel">MEETING · 会议区 / 白板</div><div class="board"><i></i><i></i><i></i></div></div>
+  </div>
+  <div class="desks" id="desks"></div>
+  <div class="zone lounge">
+    <div><div class="zlabel">LOUNGE · 休息区</div><div class="sofa"></div></div>
+    <div class="plant"></div>
+    <div style="font-size:12px;color:#6b7280;line-height:1.6">没活的员工在这里喝咖啡、聊天、打瞌睡<br>一派活就跑回工位开干</div>
+  </div>
+</section>
+<aside class="side">
+  <h3>给员工派活</h3>
+  <div class="chips" id="chips"></div>
+  <label class="f">任务内容</label>
+  <textarea id="taskContent" placeholder="比如：实现登录接口，含参数校验和单元测试"></textarea>
+  <div class="row2">
+    <div><label class="f">模型</label><select id="taskModel"></select></div>
+    <div><label class="f">优先级</label><select id="taskPriority"><option value="3">高</option><option value="2" selected>中</option><option value="1">低</option></select></div>
+  </div>
+  <label class="f">工作目录</label>
+  <input id="taskWorkdir" placeholder="项目路径，如 D:\projects\my-app（留空为程序所在目录）">
+  <button class="btn" id="dispatchBtn">派活 →</button>
+  <h3 style="margin-top:18px" id="detailTitle">实时动态</h3>
+  <div class="term" id="term"></div>
+</aside>
+</div>
+<div class="bottom" id="board"></div>
+</div>
+
+<!-- 员工管理弹窗 -->
+<div class="modal-mask" id="empModal"><div class="modal">
+  <h3>员工管理</h3><div class="sub">每个员工对应一个 codeagent 会话，可单独选模型和权限。</div>
+  <div id="empList"></div>
+  <button class="btn" id="newEmpBtn">+ 招聘新员工</button>
+  <div class="ops"><button data-close>关闭</button></div>
+</div></div>
+
+<!-- 员工编辑弹窗 -->
+<div class="modal-mask" id="empEditModal"><div class="modal">
+  <h3 id="empEditTitle">编辑员工</h3>
+  <input type="hidden" id="eId">
+  <div class="row2">
+    <div><label class="f">名字</label><input id="eName"></div>
+    <div><label class="f">角色</label><input id="eRole" list="roleList"><datalist id="roleList"><option>架构师</option><option>开发工程师</option><option>测试工程师</option><option>运维工程师</option><option>产品经理</option><option>代码审查员</option></datalist></div>
+  </div>
+  <div class="row2">
+    <div><label class="f">默认模型</label><select id="eModel"></select></div>
+    <div><label class="f">权限</label><select id="ePerm"><option value="readonly">只读（plan）</option><option value="edit">可改代码（acceptEdits）</option><option value="full">全自动（bypassPermissions）</option></select></div>
+  </div>
+  <div class="row2">
+    <div><label class="f">衣服颜色</label><input type="color" id="eColor" style="height:40px;padding:4px"></div>
+    <div><label class="f">头发颜色</label><input type="color" id="eHair" style="height:40px;padding:4px"></div>
+  </div>
+  <label class="check"><input type="checkbox" id="eGlasses"> 戴眼镜</label>
+  <label class="f">人设提示词（会拼进 system prompt）</label>
+  <textarea id="ePersona"></textarea>
+  <div class="ops"><button data-close>取消</button><button class="primary" id="empSaveBtn">保存</button></div>
+</div></div>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask" id="settingsModal"><div class="modal">
+  <h3>设置</h3><div class="sub">对接公司内部 codeagent（Claude Code 协议）。</div>
+  <label class="f">codeagent 命令 / 路径</label><input id="sCommand" placeholder="codeagent">
+  <label class="f">额外启动参数（空格分隔）</label><input id="sExtra" placeholder="如 --max-turns 50">
+  <label class="f">可选模型列表（一行一个）</label><textarea id="sModels"></textarea>
+  <label class="check"><input type="checkbox" id="sDemo"> 演示模式（不调用真实 codeagent，模拟执行）</label>
+  <div class="ops"><button data-close>取消</button><button class="primary" id="settingsSaveBtn">保存设置</button></div>
+</div></div>
+
+<script>
+"use strict";
+let state = null;
+let selectedEmp = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(method, path, body) {
+  const res = await fetch(path, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("请求失败 " + res.status));
+  return data;
+}
+
+const STATUS = {
+  working: ["● 干活中", "green"], waiting: ["● 等待中 · 喝咖啡", "amber"],
+  blocked: ["● 卡住了", "red"], done: ["● 干完啦 · 待验收", "blue"]
+};
+const TASK_STATUS = {todo:"待办", running:"进行中", review:"待验收", done:"已完成", failed:"失败", cancelled:"已取消"};
+
+function personHTML(e) {
+  return `<div class="q"><div class="head"><div class="hair" style="background:${esc(e.hairColor)}"></div>
+    ${e.glasses ? '<div class="glasses"></div>' : ""}
+    <div class="eye l"></div><div class="eye r"></div><div class="cheek l"></div><div class="cheek r"></div><div class="mouth"></div></div>
+    <div class="body" style="background:${esc(e.color)}"><div class="arm l" style="background:${esc(e.color)}"></div><div class="arm r" style="background:${esc(e.color)}"></div></div></div>`;
+}
+
+function currentTaskOf(empId) {
+  const ts = state.tasks.filter(t => t.employeeId === empId);
+  return ts.find(t => t.status === "running") || ts[ts.length - 1] || null;
+}
+
+function render() {
+  if (!state) return;
+  if (!selectedEmp || !state.employees.find(e => e.id === selectedEmp)) {
+    selectedEmp = state.employees[0]?.id || null;
+  }
+  $("addr").textContent = location.host;
+  const badge = $("demoBadge");
+  if (state.demoEffective) {
+    badge.style.display = "";
+    badge.className = "proj demo-badge";
+    badge.textContent = state.settings.demoMode ? "演示模式（设置中开启）" : "演示模式（未检测到 " + state.settings.command + "）";
+  } else badge.style.display = "none";
+  $("connState").innerHTML = state.commandFound
+    ? '<span class="dot"></span> ' + esc(state.settings.command) + " 已连接"
+    : '<span class="dot off"></span> ' + esc(state.settings.command) + " 未检测到";
+
+  const review = state.tasks.filter(t => t.status === "review").length;
+  const running = state.tasks.filter(t => t.status === "running").length;
+  $("bossStat").textContent = `进行中 ${running} · 待验收 ${review}`;
+
+  // 工位
+  $("desks").innerHTML = state.employees.map(e => {
+    const t = currentTaskOf(e.id);
+    const prog = t && (t.status === "running" || t.status === "review") ? t.progress : 0;
+    const [label, cls] = STATUS[e.status] || STATUS.waiting;
+    const screenCls = e.status === "working" ? "" : e.status === "blocked" ? "err" : "off";
+    return `<div class="desk ${e.status} ${selectedEmp === e.id ? "sel" : ""}" data-emp="${e.id}">
+      <span class="bubble" title="${esc(e.bubble)}">${esc(e.bubble)}</span>
+      ${personHTML(e)}
+      <div class="screen ${screenCls}"><i></i><i></i><i></i></div><div class="table"></div>
+      ${e.status === "waiting" ? '<div class="coffee">☕</div>' : ""}
+      <div class="name">${esc(e.name)}</div>
+      <div class="role">${esc(e.role)} · ${esc(e.model)}</div>
+      <span class="pill ${cls}">${label}</span>
+      <div class="bar"><i style="width:${prog}%;${e.status === "blocked" ? "background:#ef4444" : ""}"></i></div>
+    </div>`;
+  }).join("") || '<div class="empty">还没有员工，点左侧“员工”招聘一个吧</div>';
+
+  // 派活员工 chips
+  $("chips").innerHTML = state.employees.map(e =>
+    `<button class="chip ${selectedEmp === e.id ? "on" : ""}" data-emp="${e.id}">${esc(e.name)} · ${esc(e.role)}</button>`).join("");
+
+  // 模型下拉（保留当前选择）
+  const curModel = $("taskModel").value;
+  $("taskModel").innerHTML = state.settings.models.map(m => `<option>${esc(m)}</option>`).join("");
+  const sel = state.employees.find(e => e.id === selectedEmp);
+  $("taskModel").value = state.settings.models.includes(curModel) ? curModel : (sel?.model || state.settings.models[0]);
+
+  // 实时日志
+  if (sel) {
+    $("detailTitle").textContent = sel.name + " · 实时动态";
+    const t = currentTaskOf(sel.id);
+    const term = $("term");
+    const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 30;
+    term.innerHTML = t && t.logs.length
+      ? t.logs.map(l => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("") +
+        (t.result ? `<div class="result">\n【交付结果】\n${esc(t.result)}</div>` : "") +
+        (t.error ? `<div class="error">【错误】${esc(t.error)}</div>` : "")
+      : "暂无任务动态，派个活试试。";
+    if (atBottom) term.scrollTop = term.scrollHeight;
+  }
+
+  renderBoard();
+  renderEmpList();
+  document.querySelectorAll("[data-emp]").forEach(el => el.onclick = () => { selectedEmp = el.dataset.emp; render(); });
+}
+
+function taskCard(t) {
+  const e = state.employees.find(x => x.id === t.employeeId);
+  const title = t.content.split("\n")[0];
+  let ops = "";
+  if (t.status === "review") ops = `<button class="ok" data-act="accept" data-id="${t.id}">验收通过</button><button class="no" data-act="reject" data-id="${t.id}">打回重做</button>`;
+  else if (t.status === "failed") ops = `<button data-act="reject" data-id="${t.id}">重试</button>`;
+  else if (t.status === "todo" || t.status === "running") ops = `<button class="no" data-act="cancel" data-id="${t.id}">取消</button>`;
+  const meta = [e ? e.name : "（已离职）", t.model, TASK_STATUS[t.status],
+    t.status === "running" ? t.progress + "%" : "",
+    t.durationMs ? (t.durationMs / 1000).toFixed(1) + "s" : "",
+    t.costUsd ? "$" + t.costUsd.toFixed(4) : ""].filter(Boolean).join(" · ");
+  const color = {running:"#22c55e", review:"#3b82f6", failed:"#ef4444", done:"#94a3b8"}[t.status] || "#f59e0b";
+  return `<div class="task" style="border-left-color:${color}">
+    <div class="t" title="${esc(t.content)}">${esc(title)}</div>
+    <div class="m">${esc(meta)}</div>
+    ${ops ? `<div class="ops">${ops}</div>` : ""}</div>`;
+}
+
+function renderBoard() {
+  const cols = [
+    ["待办", state.tasks.filter(t => t.status === "todo")],
+    ["进行中", state.tasks.filter(t => t.status === "running")],
+    ["待验收", state.tasks.filter(t => t.status === "review" || t.status === "failed")],
+    ["已完成", state.tasks.filter(t => t.status === "done" || t.status === "cancelled").slice(-8)]
+  ];
+  $("board").innerHTML = cols.map(([name, ts]) =>
+    `<div class="col"><b>${name}（${ts.length}）</b>${ts.map(taskCard).join("") || '<div class="empty">空</div>'}</div>`).join("");
+  document.querySelectorAll("[data-act]").forEach(btn => btn.onclick = async () => {
+    const {act, id} = btn.dataset;
+    try {
+      if (act === "accept") await api("POST", `/api/tasks/${id}/accept`);
+      else if (act === "cancel") { if (confirm("确定取消这个任务？")) await api("POST", `/api/tasks/${id}/cancel`); }
+      else if (act === "reject") {
+        const fb = prompt("打回意见（会发给员工重做）：", "");
+        if (fb !== null) await api("POST", `/api/tasks/${id}/reject`, {feedback: fb});
+      }
+    } catch (err) { alert(err.message); }
+  });
+}
+
+function renderEmpList() {
+  $("empList").innerHTML = state.employees.map(e => `
+    <div class="emp-row"><div class="avatar" style="background:${esc(e.color)}">${esc(e.name[0] || "?")}</div>
+      <div><b>${esc(e.name)}</b><div class="role">${esc(e.role)} · ${esc(e.model)} · ${{readonly:"只读",edit:"可改代码",full:"全自动"}[e.permission] || e.permission}</div></div>
+      <div class="ops"><button data-edit="${e.id}">编辑</button><button data-del="${e.id}">删除</button></div>
+    </div>`).join("");
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEmpEdit(b.dataset.edit));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("确定让这名员工离职？")) return;
+    try { await api("DELETE", "/api/employees/" + b.dataset.del); } catch (err) { alert(err.message); }
+  });
+}
+
+// ---- 弹窗 ----
+function openModal(id) { $(id).classList.add("open"); }
+function closeModals() { document.querySelectorAll(".modal-mask").forEach(m => m.classList.remove("open")); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeModals);
+document.querySelectorAll(".modal-mask").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
+
+document.querySelectorAll("[data-nav]").forEach(el => el.onclick = () => {
+  document.querySelectorAll("[data-nav]").forEach(n => n.classList.toggle("on", n === el));
+  const nav = el.dataset.nav;
+  if (nav === "employees") openModal("empModal");
+  else if (nav === "settings") openSettings();
+  else if (nav === "tasks") $("board").scrollIntoView({behavior: "smooth"});
+});
+
+function openEmpEdit(id) {
+  const e = id ? state.employees.find(x => x.id === id) : null;
+  $("empEditTitle").textContent = e ? "编辑员工" : "招聘新员工";
+  $("eId").value = e?.id || "";
+  $("eName").value = e?.name || "";
+  $("eRole").value = e?.role || "开发工程师";
+  $("eModel").innerHTML = state.settings.models.map(m => `<option>${esc(m)}</option>`).join("");
+  $("eModel").value = e?.model || state.settings.models[0];
+  $("ePerm").value = e?.permission || "edit";
+  $("eColor").value = e?.color || "#2563eb";
+  $("eHair").value = e?.hairColor || "#374151";
+  $("eGlasses").checked = !!e?.glasses;
+  $("ePersona").value = e?.persona || "";
+  openModal("empEditModal");
+}
+$("newEmpBtn").onclick = () => openEmpEdit(null);
+$("empSaveBtn").onclick = async () => {
+  const body = {name: $("eName").value, role: $("eRole").value, model: $("eModel").value,
+    permission: $("ePerm").value, color: $("eColor").value, hairColor: $("eHair").value,
+    glasses: $("eGlasses").checked, persona: $("ePersona").value};
+  try {
+    if ($("eId").value) await api("PUT", "/api/employees/" + $("eId").value, body);
+    else await api("POST", "/api/employees", body);
+    closeModals();
+  } catch (err) { alert(err.message); }
+};
+
+function openSettings() {
+  $("sCommand").value = state.settings.command;
+  $("sExtra").value = state.settings.extraArgs || "";
+  $("sModels").value = state.settings.models.join("\n");
+  $("sDemo").checked = !!state.settings.demoMode;
+  openModal("settingsModal");
+}
+$("settingsSaveBtn").onclick = async () => {
+  try {
+    await api("PUT", "/api/settings", {command: $("sCommand").value, extraArgs: $("sExtra").value,
+      models: $("sModels").value.split("\n"), demoMode: $("sDemo").checked});
+    closeModals();
+  } catch (err) { alert(err.message); }
+};
+
+$("dispatchBtn").onclick = async () => {
+  const content = $("taskContent").value.trim();
+  if (!selectedEmp) return alert("先招聘一名员工");
+  if (!content) return alert("写一下任务内容");
+  $("dispatchBtn").disabled = true;
+  try {
+    await api("POST", "/api/tasks", {employeeId: selectedEmp, content,
+      model: $("taskModel").value, workdir: $("taskWorkdir").value.trim(),
+      priority: Number($("taskPriority").value)});
+    $("taskContent").value = "";
+  } catch (err) { alert(err.message); }
+  $("dispatchBtn").disabled = false;
+};
+
+// ---- 状态同步：先拉一次，再 SSE 实时推送 ----
+async function init() {
+  state = await api("GET", "/api/state");
+  render();
+  const es = new EventSource("/api/events");
+  es.onmessage = ev => { state = JSON.parse(ev.data); render(); };
+}
+init().catch(err => { document.body.innerHTML = "<p style='padding:30px'>加载失败：" + esc(err.message) + "</p>"; });
+</script>
+</body>
+</html>

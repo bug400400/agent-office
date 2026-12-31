@@ -1,0 +1,16 @@
+#!/bin/sh
+# 仿真 codeagent：输出 Claude Code 协议的 stream-json，用于本地联调。
+# 用法：在 Agent Office 设置里把命令改成本脚本的绝对路径。
+echo '{"type":"system","subtype":"init","session_id":"mock-session-001"}'
+sleep 0.5
+echo '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"先看结构"}]}}'
+sleep 0.5
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"main.go"}}]}}'
+sleep 0.5
+echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"feature.go"}}]}}'
+sleep 0.5
+echo '{"type":"assistant","message":{"content":[{"type":"text","text":"改完了，跑一下测试"}]}}'
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./..."}}]}}'
+sleep 0.5
+echo '{"type":"result","subtype":"success","is_error":false,"result":"【mock】任务完成：已修改 feature.go，测试通过。","total_cost_usd":0.001,"session_id":"mock-session-001"}'

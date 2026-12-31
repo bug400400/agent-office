@@ -1,0 +1,6 @@
+dist/
+*.exe
+agent-office
+agent-office.exe
+data.json
+.DS_Store
