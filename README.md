@@ -4,7 +4,24 @@
 看他们在扁平 Q 版办公室里干活、等待、卡住、交付。后端对接公司内部 **codeagent**（Claude Code 协议），
 每个员工可以选择不同的模型。
 
-## 运行方式
+## 下载与运行
+
+**方式一：下载现成程序（推荐，无需装任何环境）**
+
+到仓库的 **Releases** 页面下载对应系统的文件；如果还没有 Release，
+到 **Actions** 页面点开最新一次 `build` 运行，下载 `agent-office-binaries` 压缩包解压。
+
+**方式二：下载源码自己编译（需要 Go 1.24+）**
+
+```bash
+git clone https://github.com/bug400400/agent-office.git
+cd agent-office
+go build -o agent-office .        # Linux
+# Windows 上：go build -o agent-office.exe .
+```
+
+或者在 GitHub 页面点 **Code → Download ZIP** 下载源码压缩包，解压后同样编译。
+内网无法访问 GitHub 时，先在能联网的机器上下载 exe 或 ZIP，再按公司规定带入内网。
 
 单个可执行文件，无需安装任何环境（前端页面已打包进程序）：
 
