@@ -4,7 +4,7 @@ import * as THREE from "./three.module.min.js";
 const STATUS_COLOR = { working: "#22c55e", waiting: "#f59e0b", blocked: "#ef4444", done: "#3b82f6" };
 
 function mat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.02, ...opts });
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, ...opts });
 }
 function box(w, h, d, color, x = 0, y = 0, z = 0, opts) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
@@ -24,7 +24,7 @@ function ball(r, color, x = 0, y = 0, z = 0) {
   m.castShadow = true;
   return m;
 }
-function textSprite(text, { size = 44, fg = "#1f2937", bg = "rgba(255,255,255,0.92)", pad = 18 } = {}) {
+function textSprite(text, { size = 44, fg = "#f8fafc", bg = "rgba(15,23,42,0.82)", pad = 18 } = {}) {
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d");
   ctx.font = `800 ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
@@ -104,108 +104,251 @@ function buildPerson({ color, hairColor, glasses }) {
   return { group: g, armL, armR, legL, legR, cup, ring, head };
 }
 
+function codeTexture() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 160;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0b1220"; g.fillRect(0, 0, 256, 160);
+  const cols = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#e2e8f0"];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let row = 0; row < 11; row++) {
+    let x = 14 + (row % 3) * 16;
+    while (x < 215) {
+      const w = 18 + rnd() * 52;
+      g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      g.globalAlpha = 0.55 + rnd() * 0.45;
+      g.beginPath(); g.roundRect(x, 14 + row * 13, w, 5.5, 3); g.fill();
+      x += w + 9;
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const SCREEN_TEX = typeof document !== "undefined" ? codeTexture() : null;
+
 function buildDesk() {
   const g = new THREE.Group();
-  g.add(box(1.7, 0.09, 0.85, "#b45309", 0, 0.72, 0));
+  g.add(box(1.7, 0.09, 0.85, "#3f2d20", 0, 0.72, 0));
   for (const [x, z] of [[-0.78, -0.34], [0.78, -0.34], [-0.78, 0.34], [0.78, 0.34]])
-    g.add(box(0.08, 0.72, 0.08, "#92400e", x, 0.36, z));
+    g.add(box(0.08, 0.72, 0.08, "#1f2937", x, 0.36, z));
   // 显示器
-  const screenMat = mat("#111827", { emissive: "#0ea5e9", emissiveIntensity: 0.55, roughness: 0.35 });
+  const screenMat = new THREE.MeshStandardMaterial({
+    color: "#0b1220", emissive: "#ffffff", emissiveMap: SCREEN_TEX, emissiveIntensity: 0.9, roughness: 0.3 });
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.05), screenMat);
   screen.position.set(0, 1.12, -0.24); screen.castShadow = true;
   g.add(screen);
   g.add(box(0.1, 0.28, 0.06, "#374151", 0, 0.86, -0.24));
   g.add(box(0.72, 0.035, 0.26, "#1f2937", 0, 0.79, 0.12)); // 键盘
-  g.add(cyl(0.055, 0.045, 0.11, "#ffffff", 0.62, 0.82, 0.18)); // 桌上咖啡
+  g.add(cyl(0.055, 0.045, 0.11, "#f8fafc", 0.62, 0.82, 0.18)); // 桌上咖啡
+  // 台灯：暖光光晕
+  g.add(cyl(0.035, 0.05, 0.34, "#1f2937", -0.68, 0.94, -0.22));
+  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 24, 1, true),
+    mat("#f59e0b", { emissive: "#f59e0b", emissiveIntensity: 1.6, side: THREE.DoubleSide }));
+  lampShade.position.set(-0.68, 1.16, -0.22);
+  g.add(lampShade);
   // 椅子
   const chair = new THREE.Group();
-  chair.add(box(0.55, 0.08, 0.52, "#475569", 0, 0.46, 0));
-  chair.add(box(0.55, 0.62, 0.08, "#475569", 0, 0.82, 0.26));
+  chair.add(box(0.55, 0.08, 0.52, "#134e4a", 0, 0.46, 0));
+  chair.add(box(0.55, 0.62, 0.08, "#0f766e", 0, 0.82, 0.26));
   chair.add(cyl(0.04, 0.04, 0.46, "#334155", 0, 0.23, 0));
   chair.position.set(0, 0, 0.78);
   g.add(chair);
   return { group: g, screenMat };
 }
 
+
+function cityTexture() {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 384;
+  const g = c.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, 384);
+  sky.addColorStop(0, "#0b1026"); sky.addColorStop(0.55, "#1e1b4b"); sky.addColorStop(1, "#7c2d12");
+  g.fillStyle = sky; g.fillRect(0, 0, 1024, 384);
+  // 星星 + 月亮
+  let seed = 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = "#e0e7ff";
+  for (let i = 0; i < 130; i++) { g.globalAlpha = 0.25 + rnd() * 0.75; g.fillRect(rnd() * 1024, rnd() * 190, 2, 2); }
+  g.globalAlpha = 1;
+  const moon = g.createRadialGradient(880, 66, 6, 880, 66, 58);
+  moon.addColorStop(0, "rgba(254,249,195,1)"); moon.addColorStop(0.35, "rgba(253,224,171,0.9)"); moon.addColorStop(1, "rgba(253,224,171,0)");
+  g.fillStyle = moon; g.beginPath(); g.arc(880, 66, 58, 0, 7); g.fill();
+  // 楼群剪影 + 万家灯火
+  for (let layer = 0; layer < 2; layer++) {
+    let x = -20;
+    while (x < 1044) {
+      const w = 46 + rnd() * 90, h = (layer ? 120 : 80) + rnd() * (layer ? 190 : 130);
+      g.fillStyle = layer ? "#0f172a" : "#1e293b";
+      g.fillRect(x, 384 - h, w, h);
+      for (let wy = 384 - h + 12; wy < 372; wy += 15)
+        for (let wx = x + 7; wx < x + w - 8; wx += 13)
+          if (rnd() > 0.52) {
+            g.fillStyle = rnd() > 0.22 ? "#fbbf24" : "#67e8f9";
+            g.globalAlpha = 0.5 + rnd() * 0.5;
+            g.fillRect(wx, wy, 6, 8);
+          }
+      g.globalAlpha = 1;
+      if (rnd() > 0.72) { g.fillStyle = "#f87171"; g.beginPath(); g.arc(x + w / 2, 384 - h - 4, 3.2, 0, 7); g.fill(); }
+      x += w + 4 + rnd() * 16;
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function neonSign(text, color) {
+  const c = document.createElement("canvas"); c.width = 640; c.height = 150;
+  const g = c.getContext("2d");
+  g.font = '900 84px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = color; g.shadowBlur = 34;
+  g.strokeStyle = color; g.lineWidth = 3.5;
+  g.strokeText(text, 320, 78); g.strokeText(text, 320, 78);
+  g.fillStyle = "#ffffff"; g.shadowBlur = 12;
+  g.fillText(text, 320, 78);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  return m;
+}
+
 function buildRoom(scene) {
-  // 地板
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(17, 0.18, 12), mat("#f5deb8"));
+  // 深色抛光地板 + 反光感
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.18, 12.4),
+    new THREE.MeshStandardMaterial({ color: "#241a14", roughness: 0.32, metalness: 0.18 }));
   floor.position.y = -0.09; floor.receiveShadow = true;
   scene.add(floor);
   for (let i = -8; i <= 8; i += 2) {
-    const line = box(0.035, 0.012, 12, "#e3c491", i, 0.006, 0);
+    const line = box(0.03, 0.012, 12.4, "#3a2a1e", i, 0.006, 0);
     line.castShadow = false; scene.add(line);
   }
-  const rug = box(7.6, 0.025, 3.4, "#dbeafe", 0, 0.013, -0.2); rug.castShadow = false; scene.add(rug);
-  const rug2 = box(6.4, 0.025, 2.2, "#fef3c7", -2.6, 0.013, 4.35); rug2.castShadow = false; scene.add(rug2);
-  // 墙
-  const wallBack = box(17, 4.6, 0.25, "#e0f2fe", 0, 2.3, -6.1); scene.add(wallBack);
-  const wallLeft = box(0.25, 4.6, 12, "#fef9c3", -8.6, 2.3, 0); scene.add(wallLeft);
-  // 窗户
-  for (const x of [-4.6, -0.6, 3.4]) {
-    scene.add(box(2.6, 1.9, 0.1, "#ffffff", x, 2.9, -5.94));
-    const glass = box(2.35, 1.65, 0.06, "#bae6fd", x, 2.9, -5.9, { emissive: "#7dd3fc", emissiveIntensity: 0.35 });
-    scene.add(glass);
-    scene.add(box(0.07, 1.65, 0.08, "#ffffff", x, 2.9, -5.87));
-    scene.add(box(2.35, 0.07, 0.08, "#ffffff", x, 2.9, -5.87));
-    const sun = ball(0.26, "#fde68a", x + 0.65, 3.35, -5.84);
-    sun.material = mat("#fde68a", { emissive: "#f59e0b", emissiveIntensity: 0.7 });
-    scene.add(sun);
+  // 地毯（深蓝/暖黄，带边框）
+  const rug = box(8.6, 0.03, 4.4, "#172554", 0.4, 0.015, -0.1); rug.castShadow = false; scene.add(rug);
+  const rugEdge = box(8.9, 0.02, 4.7, "#0ea5e9", 0.4, 0.008, -0.1, { emissive: "#0284c7", emissiveIntensity: 0.35 });
+  rugEdge.castShadow = false; scene.add(rugEdge);
+  const rug2 = box(6.8, 0.03, 2.5, "#451a03", -2.6, 0.015, 4.35); rug2.castShadow = false; scene.add(rug2);
+  // 霓虹灯带（过道两侧）
+  for (const [x, z, w, d, c] of [
+    [0.4, 2.32, 8.9, 0.07, "#22d3ee"], [0.4, -2.52, 8.9, 0.07, "#a78bfa"],
+    [-4.35, 4.35, 0.07, 2.5, "#f59e0b"], [8.35, 0, 0.07, 12.2, "#22d3ee"]]) {
+    const strip = box(w, 0.035, d, c, x, 0.03, z, { emissive: c, emissiveIntensity: 2.2 });
+    strip.castShadow = false; scene.add(strip);
   }
-  // 白板
+  // 玻璃幕墙 + 城市夜景
+  const city = new THREE.Mesh(new THREE.PlaneGeometry(30, 11),
+    new THREE.MeshBasicMaterial({ map: cityTexture() }));
+  city.position.set(0, 3.4, -11.5);
+  scene.add(city);
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: "#7dd3fc", transparent: true, opacity: 0.13, roughness: 0.08, metalness: 0.1 });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(17.4, 5.2), glassMat);
+  glass.position.set(0, 2.6, -6.15);
+  scene.add(glass);
+  for (let x = -8.7; x <= 8.71; x += 2.175) scene.add(box(0.09, 5.2, 0.12, "#0f172a", x, 2.6, -6.12));
+  scene.add(box(17.4, 0.14, 0.14, "#0f172a", 0, 5.18, -6.12));
+  scene.add(box(17.4, 0.3, 0.16, "#111827", 0, 0.15, -6.12));
+  // 左侧深色墙 + 霓虹招牌
+  scene.add(box(0.25, 5.2, 12.4, "#111827", -8.82, 2.6, 0));
+  const sign = neonSign("AGENT OFFICE", "#22d3ee");
+  sign.position.set(-8.66, 3.7, -0.6); sign.rotation.y = Math.PI / 2;
+  scene.add(sign);
+  const sign2 = neonSign("老板办公室", "#c084fc");
+  sign2.scale.setScalar(0.72);
+  sign2.position.set(-6.4, 3.35, -5.95);
+  scene.add(sign2);
+  // 白板（发光）
   const board = new THREE.Group();
-  board.add(box(3.1, 1.7, 0.09, "#ffffff", 0, 0, 0));
-  board.add(box(3.25, 1.85, 0.05, "#94a3b8", 0, 0, -0.04));
-  const cols = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b"];
-  cols.forEach((c, i) => board.add(box(2.3 - i * 0.35, 0.11, 0.03, c, -0.25 + i * 0.12, 0.5 - i * 0.34, 0.07)));
-  board.position.set(6.1, 2.15, -5.9);
+  board.add(box(3.1, 1.7, 0.09, "#0f172a", 0, 0, 0));
+  const boardFace = new THREE.Mesh(new THREE.PlaneGeometry(2.95, 1.55),
+    new THREE.MeshStandardMaterial({ color: "#0b1220", emissive: "#ffffff", emissiveMap: SCREEN_TEX, emissiveIntensity: 0.75 }));
+  boardFace.position.z = 0.06;
+  board.add(boardFace);
+  board.position.set(6.2, 2.3, -5.95);
   scene.add(board);
-  // 休息区沙发
+  // 吊灯：灯罩 + 发光球 + 光锥
+  for (const [x, z] of [[-4.2, -0.6], [0.4, -0.6], [5, -0.6], [-2.6, 4.2]]) {
+    const lamp = new THREE.Group();
+    lamp.add(cyl(0.02, 0.02, 1.5, "#0f172a", 0, 0.75, 0));
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.42, 28, 1, true),
+      mat("#111827", { emissive: "#f59e0b", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    shade.position.y = 0.05;
+    lamp.add(shade);
+    const bulb = ball(0.13, "#fde68a", 0, -0.1, 0);
+    bulb.material = mat("#fde68a", { emissive: "#fbbf24", emissiveIntensity: 3.2 });
+    lamp.add(bulb);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.55, 3.1, 28, 1, true),
+      new THREE.MeshBasicMaterial({ color: "#fbbf24", transparent: true, opacity: 0.055,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    cone.position.y = -1.68;
+    lamp.add(cone);
+    lamp.position.set(x, 4.55, z);
+    scene.add(lamp);
+  }
+  // 休息区：深青色丝绒沙发
   const sofa = new THREE.Group();
-  sofa.add(box(4.6, 0.55, 1.15, "#f59e0b", 0, 0.42, 0));
-  sofa.add(box(4.6, 0.95, 0.32, "#fbbf24", 0, 0.85, 0.48));
-  sofa.add(box(0.42, 0.75, 1.15, "#d97706", -2.35, 0.62, 0));
-  sofa.add(box(0.42, 0.75, 1.15, "#d97706", 2.35, 0.62, 0));
-  for (const x of [-1.45, 0, 1.45]) sofa.add(box(1.32, 0.16, 0.95, "#fcd34d", x, 0.74, -0.05));
+  sofa.add(box(4.6, 0.55, 1.15, "#134e4a", 0, 0.42, 0));
+  sofa.add(box(4.6, 0.95, 0.32, "#0f766e", 0, 0.85, 0.48));
+  sofa.add(box(0.42, 0.75, 1.15, "#115e59", -2.35, 0.62, 0));
+  sofa.add(box(0.42, 0.75, 1.15, "#115e59", 2.35, 0.62, 0));
+  for (const x of [-1.45, 0, 1.45]) sofa.add(box(1.32, 0.16, 0.95, "#14b8a6", x, 0.74, -0.05));
+  for (const [x, c] of [[-1.7, "#f59e0b"], [0.2, "#e11d48"], [1.8, "#7c3aed"]]) {
+    const pillow = box(0.52, 0.52, 0.16, c, x, 0.92, 0.3);
+    pillow.rotation.x = -0.25; pillow.rotation.z = 0.12;
+    sofa.add(pillow);
+  }
   sofa.position.set(-2.6, 0, 4.95);
   scene.add(sofa);
-  // 茶几 + 咖啡机 + 绿植
+  // 茶几 + 咖啡吧台 + 绿植
   const table = new THREE.Group();
-  table.add(box(1.7, 0.08, 0.8, "#92400e", 0, 0.4, 0));
+  table.add(box(1.7, 0.08, 0.8, "#1f2937", 0, 0.4, 0));
   for (const [x, z] of [[-0.75, -0.3], [0.75, -0.3], [-0.75, 0.3], [0.75, 0.3]])
-    table.add(box(0.07, 0.4, 0.07, "#78350f", x, 0.2, z));
-  table.add(cyl(0.07, 0.055, 0.12, "#ffffff", -0.4, 0.5, 0));
-  table.add(cyl(0.07, 0.055, 0.12, "#ffffff", 0.35, 0.5, 0.12));
+    table.add(box(0.07, 0.4, 0.07, "#0f172a", x, 0.2, z));
+  table.add(cyl(0.07, 0.055, 0.12, "#f8fafc", -0.4, 0.5, 0));
+  table.add(cyl(0.07, 0.055, 0.12, "#f8fafc", 0.35, 0.5, 0.12));
   table.position.set(-2.6, 0, 3.55);
   scene.add(table);
   const coffeeBar = new THREE.Group();
-  coffeeBar.add(box(1.5, 0.95, 0.7, "#e7e5e4", 0, 0.48, 0));
-  coffeeBar.add(box(0.55, 0.62, 0.5, "#1f2937", -0.3, 1.27, 0));
-  coffeeBar.add(box(0.4, 0.16, 0.36, "#ef4444", -0.3, 1.62, 0));
-  coffeeBar.add(cyl(0.06, 0.05, 0.11, "#ffffff", 0.42, 1.02, 0.1));
+  coffeeBar.add(box(1.6, 0.95, 0.72, "#1e293b", 0, 0.48, 0));
+  coffeeBar.add(box(1.66, 0.07, 0.78, "#f59e0b", 0, 0.99, 0, { emissive: "#b45309", emissiveIntensity: 0.4 }));
+  coffeeBar.add(box(0.55, 0.62, 0.5, "#0f172a", -0.3, 1.34, 0));
+  coffeeBar.add(box(0.4, 0.16, 0.36, "#e11d48", -0.3, 1.7, 0, { emissive: "#e11d48", emissiveIntensity: 0.7 }));
+  coffeeBar.add(cyl(0.06, 0.05, 0.11, "#f8fafc", 0.42, 1.08, 0.1));
   coffeeBar.position.set(3.4, 0, 5.15);
   scene.add(coffeeBar);
-  for (const [x, z, s] of [[-7.7, 5.1, 1.15], [7.8, -5.1, 1.3], [7.8, 5.1, 1], [-7.7, -5.1, 0.9]]) {
+  for (const [x, z, s] of [[-7.9, 5.2, 1.2], [7.9, -5.2, 1.35], [7.9, 5.2, 1.05], [-7.9, -5.2, 0.95]]) {
     const plant = new THREE.Group();
-    plant.add(cyl(0.3, 0.23, 0.5, "#b45309", 0, 0.25, 0));
-    plant.add(ball(0.48, "#22c55e", 0, 1.0, 0));
-    plant.add(ball(0.36, "#16a34a", -0.3, 0.8, 0.12));
-    plant.add(ball(0.34, "#4ade80", 0.3, 0.85, -0.1));
+    plant.add(cyl(0.3, 0.23, 0.5, "#1f2937", 0, 0.25, 0));
+    plant.add(ball(0.48, "#15803d", 0, 1.0, 0));
+    plant.add(ball(0.36, "#166534", -0.3, 0.8, 0.12));
+    plant.add(ball(0.34, "#22c55e", 0.3, 0.85, -0.1));
     plant.position.set(x, 0, z); plant.scale.setScalar(s);
     scene.add(plant);
   }
-  // 老板办公室角落
-  const bossZone = box(3.6, 0.03, 3.1, "#ede9fe", -6.4, 0.016, -3.9); bossZone.castShadow = false; scene.add(bossZone);
+  // 老板办公室：玻璃隔断 + 紫色地毯
+  const bossZone = box(3.8, 0.03, 3.3, "#2e1065", -6.35, 0.016, -3.85); bossZone.castShadow = false; scene.add(bossZone);
+  const partition = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.5), glassMat);
+  partition.position.set(-6.35, 1.25, -2.18);
+  scene.add(partition);
+  scene.add(box(3.8, 0.07, 0.07, "#7c3aed", -6.35, 2.52, -2.18, { emissive: "#7c3aed", emissiveIntensity: 1.4 }));
   const bossDesk = buildDesk();
   bossDesk.group.position.set(-6.4, 0, -4.35);
-  bossDesk.screenMat.emissive.set("#8b5cf6");
+  bossDesk.screenMat.emissiveIntensity = 1.0;
   scene.add(bossDesk.group);
-  const bossLabel = textSprite("老板办公室", { size: 40, fg: "#5b21b6" });
-  bossLabel.position.set(-6.4, 3.05, -5.6);
-  scene.add(bossLabel);
-  const loungeLabel = textSprite("休息区", { size: 40, fg: "#92400e" });
-  loungeLabel.position.set(-2.6, 2.5, 5.5);
-  scene.add(loungeLabel);
+  // 漂浮微尘（氛围粒子）
+  const N = 260, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = -8 + Math.random() * 16;
+    pos[i * 3 + 1] = 0.3 + Math.random() * 4.2;
+    pos[i * 3 + 2] = -5.5 + Math.random() * 11;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    color: "#fde68a", size: 0.045, transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(dust);
+  scene.userData.dust = dust;
 }
 
 export function initOffice3D(container, onSelect) {
@@ -216,25 +359,34 @@ export function initOffice3D(container, onSelect) {
     return null;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = "width:100%;height:100%;display:block;touch-action:none;cursor:grab";
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#dbeafe");
-  scene.fog = new THREE.Fog("#dbeafe", 30, 55);
+  scene.background = new THREE.Color("#0b1026");
+  scene.fog = new THREE.Fog("#0b1026", 34, 60);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
 
-  scene.add(new THREE.HemisphereLight("#ffffff", "#fde68a", 1.05));
-  const sun = new THREE.DirectionalLight("#ffffff", 2.1);
-  sun.position.set(7, 13, 7);
+  scene.add(new THREE.HemisphereLight("#93c5fd", "#451a03", 0.75));
+  const sun = new THREE.DirectionalLight("#fde68a", 1.9);
+  sun.position.set(6, 13, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
   sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -10;
   scene.add(sun);
-  scene.add(new THREE.AmbientLight("#ffffff", 0.35));
+  scene.add(new THREE.AmbientLight("#c7d2fe", 0.32));
+  // 暖色点光源（吊灯氛围）+ 青色轮廓光
+  for (const [x, z, c, i] of [[-4.2, -0.6, "#fbbf24", 26], [0.4, -0.6, "#fbbf24", 26], [5, -0.6, "#fbbf24", 22], [-2.6, 4.2, "#fb923c", 18], [0, -4.5, "#22d3ee", 14]]) {
+    const pl = new THREE.PointLight(c, i, 11, 1.9);
+    pl.position.set(x, 4.1, z);
+    scene.add(pl);
+  }
 
   buildRoom(scene);
 
@@ -277,8 +429,9 @@ export function initOffice3D(container, onSelect) {
     bang.visible = false;
     scene.add(bang);
     const bubble = document.createElement("div");
-    bubble.style.cssText = "position:absolute;transform:translate(-50%,-100%);background:#fff;color:#374151;" +
-      "border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.16);" +
+    bubble.style.cssText = "position:absolute;transform:translate(-50%,-100%);background:rgba(15,23,42,.86);color:#f1f5f9;" +
+      "border:1px solid rgba(148,163,184,.35);backdrop-filter:blur(4px);" +
+      "border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.45);" +
       "white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis";
     bubbleLayer.appendChild(bubble);
     return {
@@ -323,10 +476,10 @@ export function initOffice3D(container, onSelect) {
       rec.person.ring.visible = emp.id === selId;
       rec.bang.visible = emp.status === "blocked";
       rec.desk.screenMat.emissive.set(
-        emp.status === "working" ? "#0ea5e9" :
-        emp.status === "blocked" ? "#ef4444" :
-        emp.status === "done" ? "#22c55e" : "#334155");
-      rec.desk.screenMat.emissiveIntensity = emp.status === "waiting" ? 0.15 : 0.65;
+        emp.status === "blocked" ? "#fca5a5" :
+        emp.status === "done" ? "#bbf7d0" : "#ffffff");
+      rec.desk.screenMat.emissiveIntensity =
+        emp.status === "working" ? 1.15 : emp.status === "waiting" ? 0.22 : 0.95;
       rec.bubble.textContent = emp.bubble || "";
       rec.bubble.style.borderBottom = `3px solid ${STATUS_COLOR[emp.status] || "#94a3b8"}`;
     });
@@ -337,6 +490,7 @@ export function initOffice3D(container, onSelect) {
 
   // 简单轨道视角：拖拽旋转 + 滚轮/双指缩放
   let azimuth = 0, polar = 0.92, radius = 19;
+  let lastInteract = Date.now();
   const center = new THREE.Vector3(0, 0.6, 0.2);
   function placeCamera() {
     camera.position.set(
@@ -348,7 +502,7 @@ export function initOffice3D(container, onSelect) {
   const pointers = new Map();
   let downAt = null, pinchDist = 0;
   const el = renderer.domElement;
-  el.addEventListener("pointerdown", e => {
+  el.addEventListener("pointerdown", e => { lastInteract = Date.now();
     el.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
@@ -381,7 +535,7 @@ export function initOffice3D(container, onSelect) {
   }
   el.addEventListener("pointerup", endPointer);
   el.addEventListener("pointercancel", e => pointers.delete(e.pointerId));
-  el.addEventListener("wheel", e => {
+  el.addEventListener("wheel", e => { lastInteract = Date.now();
     e.preventDefault();
     radius = THREE.MathUtils.clamp(radius + e.deltaY * 0.02, 10, 26);
   }, { passive: false });
@@ -415,6 +569,13 @@ export function initOffice3D(container, onSelect) {
     if (!visible || document.hidden) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
+    if (scene.userData.dust) {
+      scene.userData.dust.rotation.y = t * 0.012;
+      scene.userData.dust.position.y = Math.sin(t * 0.35) * 0.12;
+    }
+    if (pointers.size === 0 && Date.now() - lastInteract > 6000) {
+      azimuth += Math.sin(t * 0.16) * 0.00045; // 空闲时镜头缓缓呼吸
+    }
     placeCamera();
     // 老板招手
     boss.armR.rotation.x = -2.4 + Math.sin(t * 3.2) * 0.35;
