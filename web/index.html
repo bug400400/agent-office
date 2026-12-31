@@ -58,7 +58,19 @@ nav div:hover{background:#1f2937}nav div.on{background:#2563eb;color:#fff}nav sp
 .pill{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800}
 .green{background:#dcfce7;color:#166534}.amber{background:#fef3c7;color:#92400e}.red{background:#fee2e2;color:#991b1b}.blue{background:#dbeafe;color:#1d4ed8}.grey{background:#e5e7eb;color:#4b5563}
 .bar{height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:8px 14px 0}.bar i{display:block;height:100%;border-radius:99px;background:#22c55e;transition:width .5s}
-.lounge{position:relative;margin-top:12px;display:flex;align-items:center;gap:16px}
+.lounge{position:relative;margin-top:12px}
+.lounge-row{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.lounge-people{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.lounger{background:rgba(255,255,255,.82);border:1px solid rgba(146,64,14,.15);border-radius:14px;padding:9px 10px 8px;text-align:center;cursor:pointer;min-width:96px;transition:.2s}
+.lounger:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.lounger.sel{outline:3px solid #60a5fa}
+.lounger .q{transform:scale(.82);margin:-8px auto -10px;animation:sway 2.6s infinite ease-in-out}
+@keyframes sway{0%,100%{transform:scale(.82) rotate(-2deg)}50%{transform:scale(.82) rotate(2deg) translateY(-2px)}}
+.cup{position:relative;display:inline-block;font-size:19px;margin-top:2px}
+.cup:after{content:"";position:absolute;top:-9px;left:50%;width:4px;height:8px;border-left:2px solid #9ca3af;border-radius:50%;opacity:.75;animation:steam 1.6s infinite ease-in-out}
+@keyframes steam{0%{transform:translateY(2px);opacity:0}50%{opacity:.8}100%{transform:translateY(-3px);opacity:0}}
+.zzz{font-size:12px;color:#6b7280;font-weight:800;animation:steam 2.2s infinite ease-in-out;display:inline-block}
+.desks-empty{grid-column:1/-1;text-align:center;color:#92400e;background:rgba(255,255,255,.55);border:2px dashed rgba(146,64,14,.25);border-radius:16px;padding:22px 12px;font-size:13px}
 .sofa{width:150px;height:42px;background:#f59e0b;border-radius:16px 16px 8px 8px;position:relative;box-shadow:inset 0 -10px 0 rgba(0,0,0,.08)}
 .sofa:before{content:"";position:absolute;left:12px;right:12px;top:-16px;height:28px;background:#fbbf24;border-radius:14px}
 .plant{width:34px;height:48px;position:relative;flex:none}.plant:before{content:"";position:absolute;bottom:0;left:5px;width:24px;height:22px;background:#b45309;border-radius:3px 3px 8px 8px}
@@ -132,9 +144,12 @@ textarea{resize:vertical;min-height:64px}
   </div>
   <div class="desks" id="desks"></div>
   <div class="zone lounge">
-    <div><div class="zlabel">LOUNGE · 休息区</div><div class="sofa"></div></div>
-    <div class="plant"></div>
-    <div style="font-size:12px;color:#6b7280;line-height:1.6">没活的员工在这里喝咖啡、聊天、打瞌睡<br>一派活就跑回工位开干</div>
+    <div class="zlabel">LOUNGE · 休息区（没活的员工在这喝咖啡）</div>
+    <div class="lounge-row">
+      <div class="sofa"></div>
+      <div class="lounge-people" id="loungePeople"></div>
+      <div class="plant"></div>
+    </div>
   </div>
 </section>
 <aside class="side">
@@ -249,8 +264,10 @@ function render() {
   const running = state.tasks.filter(t => t.status === "running").length;
   $("bossStat").textContent = `进行中 ${running} · 待验收 ${review}`;
 
-  // 工位
-  $("desks").innerHTML = state.employees.map(e => {
+  // 工位：只有干活/卡住/待验收的员工在工位；等待中的去休息区喝咖啡
+  const atDesk = state.employees.filter(e => e.status !== "waiting");
+  const inLounge = state.employees.filter(e => e.status === "waiting");
+  const deskCard = e => {
     const t = currentTaskOf(e.id);
     const prog = t && (t.status === "running" || t.status === "review") ? t.progress : 0;
     const [label, cls] = STATUS[e.status] || STATUS.waiting;
@@ -259,13 +276,29 @@ function render() {
       <span class="bubble" title="${esc(e.bubble)}">${esc(e.bubble)}</span>
       ${personHTML(e)}
       <div class="screen ${screenCls}"><i></i><i></i><i></i></div><div class="table"></div>
-      ${e.status === "waiting" ? '<div class="coffee">☕</div>' : ""}
       <div class="name">${esc(e.name)}</div>
       <div class="role">${esc(e.role)} · ${esc(e.model)}</div>
       <span class="pill ${cls}">${label}</span>
       <div class="bar"><i style="width:${prog}%;${e.status === "blocked" ? "background:#ef4444" : ""}"></i></div>
     </div>`;
-  }).join("") || '<div class="empty">还没有员工，点左侧“员工”招聘一个吧</div>';
+  };
+  $("desks").innerHTML = atDesk.length
+    ? atDesk.map(deskCard).join("")
+    : (state.employees.length
+        ? '<div class="desks-empty">工位都空着，员工都在休息区喝咖啡 ☕<br>在右侧派个活，他们就跑回来开干</div>'
+        : '<div class="empty">还没有员工，点左侧“员工”招聘一个吧</div>');
+
+  const idleActs = [["☕", "喝咖啡"], ["💬", "聊天中"], ["💤", "打瞌睡"], ["☕", "续杯中"]];
+  $("loungePeople").innerHTML = inLounge.map((e, i) => {
+    const [icon, act] = idleActs[i % idleActs.length];
+    return `<div class="lounger ${selectedEmp === e.id ? "sel" : ""}" data-emp="${e.id}" title="${esc(e.bubble)}">
+      ${personHTML(e)}
+      <div><span class="cup">${icon === "💤" ? "" : icon}</span>${icon === "💤" ? '<span class="zzz">Z z z</span>' : ""}</div>
+      <div class="name">${esc(e.name)}</div>
+      <div class="role">${esc(e.role)} · ${esc(e.model)}</div>
+      <span class="pill amber">● 等待中 · ${act}</span>
+    </div>`;
+  }).join("") || '<div style="font-size:12px;color:#6b7280;padding-bottom:10px">大家都在忙，休息区没人</div>';
 
   // 派活员工 chips
   $("chips").innerHTML = state.employees.map(e =>
