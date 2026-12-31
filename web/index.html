@@ -76,6 +76,19 @@ nav div:hover{background:#1f2937}nav div.on{background:#2563eb;color:#fff}nav sp
 .plant{width:34px;height:48px;position:relative;flex:none}.plant:before{content:"";position:absolute;bottom:0;left:5px;width:24px;height:22px;background:#b45309;border-radius:3px 3px 8px 8px}
 .plant:after{content:"";position:absolute;bottom:18px;left:3px;width:28px;height:30px;background:radial-gradient(circle at 50% 100%,#22c55e 0 35%,transparent 36%),radial-gradient(circle at 15% 70%,#16a34a 0 30%,transparent 31%),radial-gradient(circle at 85% 70%,#4ade80 0 30%,transparent 31%)}
 .side{background:#fff;border-left:1px solid #e5e7eb;padding:15px;min-width:0}
+.lead-card{display:flex;gap:11px;align-items:center;background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border-radius:14px;padding:12px 13px;margin-bottom:10px;box-shadow:0 10px 24px rgba(49,46,129,.35)}
+.lead-card .avatar{width:44px;height:44px;font-size:18px;border:2px solid rgba(255,255,255,.65)}
+.lead-card b{font-size:15px}.lead-card .role{color:#c7d2fe}
+.lead-badge{background:#f59e0b;color:#451a03;font-size:10px;font-weight:900;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.lead-card select{margin-left:auto;width:auto;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);font-size:12px;padding:6px 8px}
+.lead-card select option{color:#111827}
+.team-row{display:flex;align-items:center;gap:9px;border:1px solid #e5e7eb;border-radius:11px;padding:7px 10px;margin-bottom:7px;font-size:12.5px}
+.team-row .ops{margin-left:auto;display:flex;gap:5px}
+.team-row button{border:1px solid #e5e7eb;background:#fff;border-radius:7px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:700}
+.team-row button.lead-on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.hire-btn{width:100%;border:1.5px dashed #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:11px;padding:9px;font-weight:800;cursor:pointer;font-size:13px}
+.kind-badge{font-size:10px;font-weight:900;border-radius:99px;padding:1px 7px;margin-right:5px;vertical-align:1px}
+.kind-lead{background:#ede9fe;color:#5b21b6}.kind-sub{background:#e0f2fe;color:#075985}
 .side h3{margin:0 0 11px;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{border:1px solid #e5e7eb;background:#f9fafb;border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer}
@@ -168,17 +181,30 @@ textarea{resize:vertical;min-height:64px}
   </div>
 </section>
 <aside class="side">
-  <h3>给员工派活</h3>
-  <div class="chips" id="chips"></div>
+  <h3>交给对接人</h3>
+  <div class="lead-card">
+    <div class="avatar" id="leadAvatar">?</div>
+    <div><b id="leadName">对接人</b><span class="lead-badge">只对接他</span>
+      <div class="role" id="leadRole"></div></div>
+    <select id="leadSelect" title="更换对接人"></select>
+  </div>
+  <div style="font-size:12px;color:#6b7280;line-height:1.55">你只管把活交给他，他负责拆分工、盯进度，最后汇总向你汇报。</div>
   <label class="f">任务内容</label>
-  <textarea id="taskContent" placeholder="比如：实现登录接口，含参数校验和单元测试"></textarea>
+  <textarea id="taskContent" placeholder="比如：给项目加一个登录功能，要有接口、页面和测试"></textarea>
   <div class="row2">
-    <div><label class="f">模型</label><select id="taskModel"></select></div>
+    <div><label class="f">对接人模型</label><select id="taskModel"></select></div>
     <div><label class="f">优先级</label><select id="taskPriority"><option value="3">高</option><option value="2" selected>中</option><option value="1">低</option></select></div>
   </div>
   <label class="f">工作目录</label>
   <input id="taskWorkdir" placeholder="项目路径，如 D:\projects\my-app（留空为程序所在目录）">
-  <button class="btn" id="dispatchBtn">派活 →</button>
+  <label class="check"><input type="checkbox" id="manualMode"> 手动派活（自己指定员工，不经对接人）</label>
+  <div id="manualBox" style="display:none;margin-top:8px"><div class="chips" id="chips"></div></div>
+  <button class="btn" id="dispatchBtn">交给他 →</button>
+
+  <h3 style="margin-top:20px">团队成员 <span style="color:#9ca3af;font-weight:400;font-size:12px">可改名 / 增删 / 换对接人</span></h3>
+  <div id="teamList"></div>
+  <button class="hire-btn" id="hireBtn">+ 招聘新员工</button>
+
   <h3 style="margin-top:18px" id="detailTitle">实时动态</h3>
   <div class="term" id="term"></div>
 </aside>
@@ -188,7 +214,7 @@ textarea{resize:vertical;min-height:64px}
 
 <!-- 员工管理弹窗 -->
 <div class="modal-mask" id="empModal"><div class="modal">
-  <h3>员工管理</h3><div class="sub">每个员工对应一个 codeagent 会话，可单独选模型和权限。</div>
+  <h3>员工管理</h3><div class="sub">默认 4 名员工，可改名、增删、换模型和权限；老板只对接一名对接人，由他拆分工。</div>
   <div id="empList"></div>
   <button class="btn" id="newEmpBtn">+ 招聘新员工</button>
   <div class="ops"><button data-close>关闭</button></div>
@@ -339,26 +365,80 @@ function render() {
     if (atBottom) term.scrollTop = term.scrollHeight;
   }
 
+  renderLead();
+  renderTeam();
   renderBoard();
   if (window.__office3dSync) window.__office3dSync(state, selectedEmp);
   renderEmpList();
   document.querySelectorAll("[data-emp]").forEach(el => el.onclick = () => { selectedEmp = el.dataset.emp; render(); });
 }
 
+function leadEmp() {
+  return state.employees.find(e => e.id === state.settings.leadId) || state.employees[0] || null;
+}
+function renderLead() {
+  const lead = leadEmp();
+  if (!lead) return;
+  $("leadAvatar").textContent = lead.name[0] || "?";
+  $("leadAvatar").style.background = lead.color;
+  $("leadName").textContent = lead.name;
+  $("leadRole").textContent = lead.role + " · " + lead.model + " · 负责拆分工与汇报";
+  const sel = $("leadSelect");
+  sel.innerHTML = state.employees.map(e =>
+    `<option value="${e.id}" ${e.id === lead.id ? "selected" : ""}>换成 ${esc(e.name)}</option>`).join("");
+  if (!$("manualMode").checked) {
+    $("dispatchBtn").textContent = `交给${lead.name}，他来分工 →`;
+  }
+}
+function renderTeam() {
+  const lead = leadEmp();
+  $("teamList").innerHTML = state.employees.map(e => `
+    <div class="team-row"><div class="avatar" style="background:${esc(e.color)};width:30px;height:30px;font-size:13px">${esc(e.name[0] || "?")}</div>
+      <div><b>${esc(e.name)}</b>${lead && e.id === lead.id ? '<span class="lead-badge">对接人</span>' : ""}
+        <div class="role">${esc(e.role)} · ${esc(e.model)}</div></div>
+      <div class="ops">
+        ${lead && e.id !== lead.id ? `<button data-lead="${e.id}">设为对接人</button>` : ""}
+        <button data-edit="${e.id}">改名/编辑</button>
+        <button data-del="${e.id}">删除</button>
+      </div>
+    </div>`).join("") || '<div class="empty">还没有员工</div>';
+  document.querySelectorAll("[data-lead]").forEach(b => b.onclick = () => setLead(b.dataset.lead));
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEmpEdit(b.dataset.edit));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const e = state.employees.find(x => x.id === b.dataset.del);
+    if (!confirm(`确定让 ${e ? e.name : "该员工"} 离职？`)) return;
+    try { await api("DELETE", "/api/employees/" + b.dataset.del); } catch (err) { alert(err.message); }
+  });
+}
+async function setLead(id) {
+  try {
+    await api("PUT", "/api/settings", {...state.settings, leadId: id});
+  } catch (err) { alert(err.message); }
+}
+$("leadSelect").onchange = e => setLead(e.target.value);
+$("manualMode").onchange = e => {
+  $("manualBox").style.display = e.target.checked ? "" : "none";
+  $("dispatchBtn").textContent = e.target.checked ? "手动派活 →" : "";
+  renderLead();
+};
+$("hireBtn").onclick = () => openEmpEdit(null);
+
 function taskCard(t) {
   const e = state.employees.find(x => x.id === t.employeeId);
-  const title = t.content.split("\n")[0];
+  const title = (t.title || t.content.split("\n")[0]);
+  const kindBadge = t.kind === "lead" ? '<span class="kind-badge kind-lead">对接人主任务</span>'
+    : t.kind === "sub" ? `<span class="kind-badge kind-sub">子任务·阶段${t.stage}</span>` : "";
   let ops = "";
   if (t.status === "review") ops = `<button class="ok" data-act="accept" data-id="${t.id}">验收通过</button><button class="no" data-act="reject" data-id="${t.id}">打回重做</button>`;
   else if (t.status === "failed") ops = `<button data-act="reject" data-id="${t.id}">重试</button>`;
   else if (t.status === "todo" || t.status === "running") ops = `<button class="no" data-act="cancel" data-id="${t.id}">取消</button>`;
   const meta = [e ? e.name : "（已离职）", t.model, TASK_STATUS[t.status],
-    t.status === "running" ? t.progress + "%" : "",
+    (t.status === "running" || t.kind === "lead") ? t.progress + "%" : "",
     t.durationMs ? (t.durationMs / 1000).toFixed(1) + "s" : "",
     t.costUsd ? "$" + t.costUsd.toFixed(4) : ""].filter(Boolean).join(" · ");
   const color = {running:"#22c55e", review:"#3b82f6", failed:"#ef4444", done:"#94a3b8"}[t.status] || "#f59e0b";
   return `<div class="task" style="border-left-color:${color}">
-    <div class="t" title="${esc(t.content)}">${esc(title)}</div>
+    <div class="t" title="${esc(t.content)}">${kindBadge}${esc(title)}</div>
     <div class="m">${esc(meta)}</div>
     ${ops ? `<div class="ops">${ops}</div>` : ""}</div>`;
 }
@@ -449,23 +529,30 @@ function openSettings() {
 $("settingsSaveBtn").onclick = async () => {
   try {
     await api("PUT", "/api/settings", {command: $("sCommand").value, extraArgs: $("sExtra").value,
-      models: $("sModels").value.split("\n"), demoMode: $("sDemo").checked});
+      models: $("sModels").value.split("\n"), demoMode: $("sDemo").checked,
+      leadId: state.settings.leadId});
     closeModals();
   } catch (err) { alert(err.message); }
 };
 
 $("dispatchBtn").onclick = async () => {
   const content = $("taskContent").value.trim();
-  if (!selectedEmp) return alert("先招聘一名员工");
+  const manual = $("manualMode").checked;
+  if (!state.employees.length) return alert("先招聘一名员工");
+  if (manual && !selectedEmp) return alert("先选一名员工");
   if (!content) return alert("写一下任务内容");
   $("dispatchBtn").disabled = true;
   try {
-    await api("POST", "/api/tasks", {employeeId: selectedEmp, content,
+    await api("POST", "/api/tasks", {mode: manual ? "manual" : "lead",
+      employeeId: manual ? selectedEmp : undefined, content,
       model: $("taskModel").value, workdir: $("taskWorkdir").value.trim(),
       priority: Number($("taskPriority").value)});
     $("taskContent").value = "";
+    const lead = leadEmp();
+    if (!manual && lead) { selectedEmp = lead.id; render(); }
   } catch (err) { alert(err.message); }
   $("dispatchBtn").disabled = false;
+  renderLead();
 };
 
 // ---- 状态同步：先拉一次，再 SSE 实时推送 ----

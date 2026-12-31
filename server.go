@@ -14,7 +14,7 @@ import (
 // App 汇集存储、SSE 订阅者和正在运行的任务。
 type App struct {
 	store   *Store
-	mu      sync.Mutex // 保护 running / subs
+	mu      sync.Mutex                    // 保护 running / subs
 	running map[string]context.CancelFunc // employeeID -> 取消函数
 	subs    map[chan []byte]bool
 }
@@ -97,7 +97,7 @@ func (a *App) startNext(empID string) {
 		}
 		var candidates []*Task
 		for i := range d.Tasks {
-			if d.Tasks[i].EmployeeID == empID && d.Tasks[i].Status == "todo" {
+			if d.Tasks[i].EmployeeID == empID && d.Tasks[i].Status == "todo" && runnable(d, &d.Tasks[i]) {
 				candidates = append(candidates, &d.Tasks[i])
 			}
 		}
@@ -112,13 +112,24 @@ func (a *App) startNext(empID string) {
 		})
 		t := candidates[0]
 		t.Status = "running"
-		t.Progress = 5
+		if t.Kind != "lead" || t.Phase == "plan" {
+			t.Progress = 5
+		}
 		t.StartedAt = nowStr()
 		t.Error = ""
 		t.Logs = append(t.Logs, LogEntry{Time: nowStr(), Kind: "info",
 			Text: fmt.Sprintf("[start] %s 开始干活（模型 %s）", e.Name, t.Model)})
 		e.Status = "working"
-		e.Bubble = "收到，老板！"
+		switch {
+		case t.Kind == "lead" && t.Phase == "plan":
+			e.Bubble = "收到，我来分工"
+		case t.Kind == "lead" && t.Phase == "summary":
+			e.Bubble = "汇总汇报中…"
+		case t.Kind == "sub":
+			e.Bubble = "收到，干活！"
+		default:
+			e.Bubble = "收到，老板！"
+		}
 		emp, task, settings = *e, *t, d.Settings
 		claimed = true
 	})
@@ -293,6 +304,12 @@ func (a *App) deleteEmployee(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
+		if d.Settings.LeadID == id {
+			d.Settings.LeadID = ""
+			if len(d.Employees) > 0 {
+				d.Settings.LeadID = d.Employees[0].ID
+			}
+		}
 		// 其未完成任务一并取消，历史任务保留。
 		for i := range d.Tasks {
 			if d.Tasks[i].EmployeeID == id && d.Tasks[i].Status == "todo" {
@@ -308,6 +325,7 @@ func (a *App) deleteEmployee(w http.ResponseWriter, r *http.Request) {
 }
 
 type createTaskReq struct {
+	Mode       string `json:"mode"` // lead 交给对接人分工（默认）/ manual 手动派给指定员工
 	EmployeeID string `json:"employeeId"`
 	Content    string `json:"content"`
 	Model      string `json:"model"`
@@ -331,7 +349,15 @@ func (a *App) createTask(w http.ResponseWriter, r *http.Request) {
 	var task Task
 	empOK := false
 	a.update(func(d *Data) {
-		e := d.employee(req.EmployeeID)
+		var e *Employee
+		if req.Mode == "manual" {
+			e = d.employee(req.EmployeeID)
+		} else {
+			e = leadOf(d) // 默认只对接一个人：对接人拆分工
+			if e != nil {
+				d.Settings.LeadID = e.ID
+			}
+		}
 		if e == nil {
 			return
 		}
@@ -341,18 +367,27 @@ func (a *App) createTask(w http.ResponseWriter, r *http.Request) {
 			model = e.Model
 		}
 		task = Task{
-			ID: newID("task"), EmployeeID: req.EmployeeID,
+			ID: newID("task"), EmployeeID: e.ID,
 			Content: strings.TrimSpace(req.Content), Model: model,
 			Workdir: strings.TrimSpace(req.Workdir), Priority: req.Priority,
 			Status: "todo", Logs: []LogEntry{}, CreatedAt: nowStr(),
 		}
+		if req.Mode != "manual" {
+			task.Kind = "lead"
+			task.Phase = "plan"
+			task.Prompt = planPrompt(d, *e, task.Content, "")
+			task.Logs = append(task.Logs, LogEntry{Time: nowStr(), Kind: "info",
+				Text: fmt.Sprintf("[lead] 老板把任务交给了对接人 %s，由他拆分工", e.Name)})
+		} else {
+			task.Kind = "manual"
+		}
 		d.Tasks = append(d.Tasks, task)
 	})
 	if !empOK {
-		writeErr(w, 404, "员工不存在")
+		writeErr(w, 404, "员工不存在，先招聘一名员工")
 		return
 	}
-	a.startNext(req.EmployeeID)
+	a.startNext(task.EmployeeID)
 	writeJSON(w, 201, task)
 }
 
@@ -396,6 +431,13 @@ func (a *App) rejectTask(w http.ResponseWriter, r *http.Request) {
 		t.Progress = 0
 		t.Feedback = strings.TrimSpace(req.Feedback)
 		t.Result, t.Error = "", ""
+		if t.Kind == "lead" {
+			t.Round++
+			t.Phase = "plan"
+			if lead := d.employee(t.EmployeeID); lead != nil {
+				t.Prompt = planPrompt(d, *lead, t.Content, t.Feedback)
+			}
+		}
 		t.Logs = append(t.Logs, LogEntry{Time: nowStr(), Kind: "info",
 			Text: "[reject] 老板打回重做：" + t.Feedback})
 		if e := d.employee(t.EmployeeID); e != nil {
@@ -412,36 +454,55 @@ func (a *App) rejectTask(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	var empID string
-	var wasRunning bool
+	var cancelEmps []string
 	ok := false
 	a.update(func(d *Data) {
 		t := d.task(id)
 		if t == nil {
 			return
 		}
-		empID = t.EmployeeID
 		switch t.Status {
 		case "todo":
 			t.Status = "cancelled"
 			t.FinishedAt = nowStr()
 			ok = true
 		case "running":
-			wasRunning = true // 由执行协程在 ctx 取消后收尾
+			cancelEmps = append(cancelEmps, t.EmployeeID) // 由执行协程在 ctx 取消后收尾
 			ok = true
+			if t.Kind == "lead" && t.Phase != "summary" {
+				// 主任务在等子任务时没有自己的子进程，直接取消并连带子任务。
+				t.Status = "cancelled"
+				t.FinishedAt = nowStr()
+			}
+		}
+		if ok && t.Kind == "lead" {
+			for i := range d.Tasks {
+				sub := &d.Tasks[i]
+				if sub.ParentID == t.ID && sub.Round == t.Round {
+					if sub.Status == "todo" {
+						sub.Status = "cancelled"
+						sub.FinishedAt = nowStr()
+					} else if sub.Status == "running" {
+						cancelEmps = append(cancelEmps, sub.EmployeeID)
+					}
+				}
+			}
 		}
 	})
 	if !ok {
 		writeErr(w, 409, "该任务当前不能取消")
 		return
 	}
-	if wasRunning {
-		a.mu.Lock()
-		cancel := a.running[empID]
-		a.mu.Unlock()
-		if cancel != nil {
-			cancel() // 杀子进程 / 中止演示
+	a.mu.Lock()
+	var cancels []context.CancelFunc
+	for _, empID := range cancelEmps {
+		if c := a.running[empID]; c != nil {
+			cancels = append(cancels, c)
 		}
+	}
+	a.mu.Unlock()
+	for _, c := range cancels {
+		c() // 杀子进程 / 中止演示
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -465,6 +526,14 @@ func (a *App) updateSettings(w http.ResponseWriter, r *http.Request) {
 		models = []string{"opus", "sonnet", "haiku"}
 	}
 	s.Models = models
-	a.update(func(d *Data) { d.Settings = s })
+	a.update(func(d *Data) {
+		if d.employee(s.LeadID) == nil {
+			s.LeadID = d.Settings.LeadID
+		}
+		d.Settings = s
+		if lead := leadOf(d); lead != nil {
+			d.Settings.LeadID = lead.ID
+		}
+	})
 	writeJSON(w, 200, a.snapshot())
 }

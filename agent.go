@@ -26,11 +26,11 @@ type ParsedEvent struct {
 
 // streamLine 对应 Claude Code stream-json 每行的结构（只取需要的字段）。
 type streamLine struct {
-	Type      string `json:"type"`
-	Subtype   string `json:"subtype"`
-	SessionID string `json:"session_id"`
-	Result    string `json:"result"`
-	IsError   bool   `json:"is_error"`
+	Type      string  `json:"type"`
+	Subtype   string  `json:"subtype"`
+	SessionID string  `json:"session_id"`
+	Result    string  `json:"result"`
+	IsError   bool    `json:"is_error"`
 	TotalCost float64 `json:"total_cost_usd"`
 	Message   *struct {
 		Content []struct {
@@ -160,7 +160,10 @@ func commandFound(cmd string) bool {
 // buildArgs 组装 codeagent 启动参数（Claude Code 协议）。
 func buildArgs(emp Employee, task Task, settings Settings) []string {
 	prompt := task.Content
-	if task.Feedback != "" {
+	if task.Prompt != "" {
+		prompt = task.Prompt
+	}
+	if task.Feedback != "" && task.Kind != "lead" {
 		prompt += "\n\n【老板打回意见，请按此修改后重新交付】\n" + task.Feedback
 	}
 	args := []string{
@@ -251,6 +254,8 @@ func (a *App) executeTask(ctx context.Context, emp Employee, task Task, settings
 	a.mu.Lock()
 	delete(a.running, emp.ID)
 	a.mu.Unlock()
+	// 对接人编排：拆分工完成→派子任务；子任务完成→推进阶段/汇总汇报。
+	a.afterTaskFinished(task.ID)
 	a.startNext(emp.ID)
 }
 
@@ -356,16 +361,29 @@ func (a *App) runDemo(ctx context.Context, emp Employee, task Task) (string, err
 		{Kind: "tool", Bubble: "跑命令中…", Log: "[tool] Bash 运行测试"},
 		{Kind: "text", Bubble: "测试全绿，整理汇报", Log: "测试全部通过，正在整理交付说明。"},
 	}
+	delay := 900 * time.Millisecond
+	if task.Kind == "sub" || task.Kind == "lead" {
+		delay = 420 * time.Millisecond
+	}
 	for _, ev := range steps {
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
-		case <-time.After(900 * time.Millisecond):
+		case <-time.After(delay):
 		}
 		a.applyEvent(task.ID, emp.ID, ev)
 	}
-	result := fmt.Sprintf("【演示结果】%s（%s）已完成任务：%s\n\n这是演示模式的模拟输出。装好 codeagent 并在设置里关掉演示模式后，这里会是真实执行结果。",
-		emp.Name, emp.Role, truncate(task.Content, 100))
+	var result string
+	switch {
+	case task.Kind == "lead" && task.Phase == "plan":
+		result = demoPlanJSON(a, emp, task)
+	case task.Kind == "lead" && task.Phase == "summary":
+		result = fmt.Sprintf("【演示汇报】老板，任务「%s」已完成。团队各成员的子任务都已交付并通过我汇总检查（演示模式模拟）。真实模式下这里是对接人结合各成员结果写的完整汇报。",
+			truncate(task.Content, 80))
+	default:
+		result = fmt.Sprintf("【演示结果】%s（%s）已完成任务：%s\n\n这是演示模式的模拟输出。装好 codeagent 并在设置里关掉演示模式后，这里会是真实执行结果。",
+			emp.Name, emp.Role, truncate(task.Content, 100))
+	}
 	a.applyEvent(task.ID, emp.ID, ParsedEvent{Kind: "result", Bubble: "干完啦，待验收", Log: "[result] 演示任务完成"})
 	return result, nil
 }

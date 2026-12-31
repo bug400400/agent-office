@@ -16,6 +16,7 @@ type Settings struct {
 	ExtraArgs string   `json:"extraArgs"` // 额外启动参数（空格分隔，不支持引号嵌套）
 	Models    []string `json:"models"`    // 可选模型列表
 	DemoMode  bool     `json:"demoMode"`  // 演示模式：不调用真实 codeagent，模拟执行
+	LeadID    string   `json:"leadId"`    // 对接人（老板只跟他派活，他负责拆分工）
 }
 
 // Employee 是一名虚拟员工，对应一个 codeagent 会话。
@@ -61,6 +62,13 @@ type Task struct {
 	CreatedAt  string     `json:"createdAt"`
 	StartedAt  string     `json:"startedAt"`
 	FinishedAt string     `json:"finishedAt"`
+	Kind       string     `json:"kind"`     // manual 手动派活 / lead 对接人主任务 / sub 子任务
+	ParentID   string     `json:"parentId"` // 子任务所属主任务
+	Phase      string     `json:"phase"`    // lead 任务阶段：plan 拆分工 / summary 汇总汇报
+	Stage      int        `json:"stage"`    // 子任务阶段（同阶段并行，阶段间串行）
+	Round      int        `json:"round"`    // 打回重做轮次
+	Title      string     `json:"title"`    // 子任务标题
+	Prompt     string     `json:"prompt"`   // 实际发给 codeagent 的提示词（为空用 Content）
 }
 
 // Data 是持久化到 JSON 文件的全部数据。
@@ -95,23 +103,25 @@ func defaultData() Data {
 			Status: "waiting", Bubble: "等老板派活", CreatedAt: nowStr(),
 		}
 	}
+	emps := []Employee{
+		mk("阿架", "架构师", "opus", "#2563eb", "#374151", true,
+			"你是一名资深架构师。先分析需求与现有代码，给出清晰的模块划分、接口设计和风险点，再动手。输出要有条理。", "readonly"),
+		mk("小码", "开发工程师", "sonnet", "#059669", "#111827", true,
+			"你是一名开发工程师。写干净、可维护的代码，改完要自测，汇报改了哪些文件。", "edit"),
+		mk("小测", "测试工程师", "sonnet", "#d97706", "#92400e", false,
+			"你是一名测试工程师。设计覆盖正常与边界情况的测试用例，跑通后给出通过/失败清单。", "edit"),
+		mk("小运", "运维工程师", "haiku", "#db2777", "#581c87", false,
+			"你是一名运维工程师。操作谨慎，危险命令先说明影响，优先可回滚方案。", "edit"),
+	}
 	return Data{
 		Settings: Settings{
 			Command:  "codeagent",
 			Models:   []string{"opus", "sonnet", "haiku"},
 			DemoMode: false,
+			LeadID:   emps[0].ID, // 默认对接人：阿架（架构师）
 		},
-		Employees: []Employee{
-			mk("阿架", "架构师", "opus", "#2563eb", "#374151", true,
-				"你是一名资深架构师。先分析需求与现有代码，给出清晰的模块划分、接口设计和风险点，再动手。输出要有条理。", "readonly"),
-			mk("小码", "开发工程师", "sonnet", "#059669", "#111827", true,
-				"你是一名开发工程师。写干净、可维护的代码，改完要自测，汇报改了哪些文件。", "edit"),
-			mk("小测", "测试工程师", "sonnet", "#d97706", "#92400e", false,
-				"你是一名测试工程师。设计覆盖正常与边界情况的测试用例，跑通后给出通过/失败清单。", "edit"),
-			mk("小运", "运维工程师", "haiku", "#db2777", "#581c87", false,
-				"你是一名运维工程师。操作谨慎，危险命令先说明影响，优先可回滚方案。", "edit"),
-		},
-		Tasks: []Task{},
+		Employees: emps,
+		Tasks:     []Task{},
 	}
 }
 
@@ -150,6 +160,9 @@ func loadStore(path string) (*Store, error) {
 	}
 	if s.data.Settings.Command == "" {
 		s.data.Settings.Command = "codeagent"
+	}
+	if s.data.employee(s.data.Settings.LeadID) == nil && len(s.data.Employees) > 0 {
+		s.data.Settings.LeadID = s.data.Employees[0].ID
 	}
 	return s, nil
 }
